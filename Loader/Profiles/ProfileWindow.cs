@@ -161,7 +161,7 @@ internal sealed class ProfileWindow
             DialogText = $"Current session: {ProfileRuntime.Session.Name}\nRequired: {desired.Name}\n" +
                 "Packages: " + (desired.Packages.Length == 0 ? "none" : string.Join(", ", desired.Packages.Select(p => p.Key))) +
                 "\n\nThe character has not been opened. Restart through Steam to change mods.\n" +
-                (id.HasValue ? "After restart, review the marked character and press Play." : "After restart, create the new character again. New characters use No Mods.") +
+                (id.HasValue ? "The character opens automatically after the restart." : "After restart, create the new character again. New characters use No Mods.") +
                 (ProfileRuntime.SessionError != null ? "\n\nSession error: " + ProfileRuntime.SessionError : ""),
         };
         _tree.Root.AddChild(dialog);

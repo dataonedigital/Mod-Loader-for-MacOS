@@ -26,6 +26,7 @@ internal static class ProfileRuntime
     static int s_frames;
     static bool s_restarting;
     static bool s_shuttingDown;
+    static LoadingOverlay? s_overlay;
 
     internal static void BeginShutdown() => s_shuttingDown = true;
 
@@ -56,6 +57,11 @@ internal static class ProfileRuntime
         s_window = new ProfileWindow(tree);
         Ready = true;
         s_adapter = new GameProfileAdapter(tree);
+        if (s_ticket != null && SessionError == null)
+        {
+            s_overlay = new LoadingOverlay(tree, $"Loading mod profile: {Session.Name}…", "Starting the game with this profile's mods.");
+            if (s_ticket.SaveId.HasValue) s_adapter.AutoContinue(s_ticket.SaveId.Value);
+        }
         tree.ProcessFrame += Poll;
     }
 
@@ -75,8 +81,14 @@ internal static class ProfileRuntime
             if (s_ticket != null && s_ticket.Context != GameProfileAdapter.Context())
                 SessionError = "The account/storage context changed during restart. Return to No Mods before playing.";
             if (StartupNotice != null || SessionError != null || Store.Error != null)
+                s_overlay?.Hide();
+            if (StartupNotice != null || SessionError != null || Store.Error != null)
                 ShowError(Store.Error ?? SessionError ?? StartupNotice!);
-            else if (s_ticket != null) s_window.ShowManager("Restart complete. Your requested character is marked ▶. Review its save source and press Play.");
+            else if (s_ticket != null && !s_ticket.SaveId.HasValue)
+            {
+                s_overlay?.Hide();
+                s_window.ShowManager("Restart complete. Create the new character again. New characters use No Mods.");
+            }
 #if PROFILE_VALIDATION
             ProfileValidation.OnMenuReady();
 #endif
@@ -112,6 +124,16 @@ internal static class ProfileRuntime
         return false;
     }
 
+    public static void AutoContinueFinished(bool opened)
+    {
+        if (opened) s_overlay?.HideAfter(3);
+        else
+        {
+            s_overlay?.Hide();
+            s_window.ShowManager("Restart complete, but the character could not be opened automatically. Press Play on its card.");
+        }
+        s_overlay = opened ? s_overlay : null;
+    }
     public static string[] SortedProfileIds() => Store.Current.Profiles.Keys
         .OrderBy(id => id == ProfileStore.None ? 0 : 1)
         .ThenBy(id => Store.Current.Profiles[id].Name, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -167,12 +189,15 @@ internal static class ProfileRuntime
         {
             using var process = Process.Start(start) ?? throw new IOException("Restart helper did not start.");
             s_restarting = true;
+            s_overlay = new LoadingOverlay(s_tree, $"Loading mod profile: {requested.Name}…", saveId.HasValue ? "Saving and restarting. The character opens automatically." : "Restarting the game.");
             Log.Write($"Restart requested for profile {requested.Name}; waiting for normal game exit.");
             quit.Invoke(menu, null);
         }
         catch
         {
             s_restarting = false;
+            s_overlay?.Hide();
+            s_overlay = null;
             File.Delete(Path.Combine(DirectoryPath, "restart.json"));
             throw;
         }

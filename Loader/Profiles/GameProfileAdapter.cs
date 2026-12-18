@@ -19,6 +19,9 @@ internal sealed class GameProfileAdapter
     readonly Dictionary<SaveHeaderView, OptionButton> _badges = new();
     readonly Dictionary<SaveHeaderView, string> _signatures = new();
     readonly Dictionary<SaveHeaderView, string[]> _ids = new();
+    Guid? _autoTarget;
+    int _autoPolls;
+    public void AutoContinue(Guid save) { _autoTarget = save; _autoPolls = 0; }
     MainMenuView? _menu;
     bool _failed;
 
@@ -106,7 +109,7 @@ internal sealed class GameProfileAdapter
     {
         foreach (SaveHeaderView old in _badges.Keys.Where(x => !GodotObject.IsInstanceValid(x)).ToArray()) _badges.Remove(old);
         if (_menu == null || !GodotObject.IsInstanceValid(_menu) || !Healthy()) return;
-        try { RefreshAssignments(); }
+        try { RefreshAssignments(); TryAutoContinue(); }
         catch (Exception ex) { Fail(ex); }
     }
     static void AddManageButton(MainMenuView menu)
@@ -120,6 +123,29 @@ internal sealed class GameProfileAdapter
         button.OffsetLeft = -180; button.OffsetRight = -16; button.OffsetTop = 16; button.OffsetBottom = 52;
         button.Pressed += () => ProfileRuntime.ShowAssignments();
     }
+    // After a profile restart, press Play on the requested character, but only if exactly one card matches.
+    void TryAutoContinue()
+    {
+        if (_autoTarget is not Guid target) return;
+        SaveHeaderView[] views = Descendants(_menu!).OfType<SaveHeaderView>().Where(v => Member<Guid>(v, "SaveId") == target).ToArray();
+        if (views.Length == 1)
+        {
+            BaseButton play = Member<BaseButton>(views[0], "LoadButton");
+            _autoTarget = null;
+            if (play.Disabled) { ProfileRuntime.AutoContinueFinished(false); return; }
+            Log.Write($"Opening requested character {target} after profile restart.");
+            ProfileRuntime.AutoContinueFinished(true);
+            play.EmitSignal(BaseButton.SignalName.Pressed);
+            return;
+        }
+        if (views.Length > 1 || ++_autoPolls > 40)
+        {
+            _autoTarget = null;
+            Log.Write($"Automatic character open skipped ({views.Length} matching cards).");
+            ProfileRuntime.AutoContinueFinished(false);
+        }
+    }
+
     void RefreshAssignments()
     {
         if (ProfileRuntime.Store.Error != null) return;

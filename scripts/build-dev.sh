@@ -7,5 +7,5 @@ if [ ! -x "$sdk_cmd" ]; then sdk_cmd=$(command -v dotnet || true); fi
 melvor_app=${MELVOR_APP:-"$HOME/Library/Application Support/Steam/steamapps/common/Melvor Idle 2/Melvor2.app"}
 game_data="$melvor_app/Contents/Resources/data_GamesByMalcs.Melvor2_macos_arm64"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
-"$sdk_cmd" run --project "$mod_project_dir/Tests/Profiles.Tests.csproj"
+"$sdk_cmd" test "$mod_project_dir/Tests/Profiles.Tests.csproj"
 "$sdk_cmd" build "$mod_project_dir/Loader/MelvorModLoader.csproj" -c Release "-p:GameData=$game_data"

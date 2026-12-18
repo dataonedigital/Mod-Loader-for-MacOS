@@ -5,7 +5,9 @@ macOS 27, Melvor Idle 2 0.11.9-alpha.6 (native build), Steam, December 18, 2026.
 
 ## Unit tests
 
-`bash scripts/build-dev.sh` runs 45 checks without Godot, then builds with 0 warnings and
+39 xUnit tests in `Tests/`, run by `dotnet test` locally and by `.github/workflows/tests.yml` in CI. As a sanity check, inverting the restart-needed comparison made 5 of them fail.
+
+`bash scripts/build-dev.sh` runs the unit tests without Godot, then builds with 0 warnings and
 0 errors.
 
 | Area | Checks |

@@ -35,6 +35,10 @@ configuration errors, and failed mod initialization block character entry instea
 silently falling back. New characters are created only from a No Mods session; assign
 a different profile afterwards from character selection.
 
+Mod Profiles also lists **Mod windows in this session**: one button per window the loaded
+mods registered (for example Action Queue, Multitask), with its hotkey. This replaces
+Mod Viewer's list. Most mod windows need a character open first.
+
 ## Restart modes
 - **Classic (default).** The game exits through its normal quit handler, a helper waits
   for the process to end, then opens the game through Steam. The loading screen shows

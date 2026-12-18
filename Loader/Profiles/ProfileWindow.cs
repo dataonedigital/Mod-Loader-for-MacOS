@@ -85,11 +85,29 @@ internal sealed class ProfileWindow
 
         Label(_body, "Assign a profile to each character with the dropdown on its card. Unassigned and new characters use No Mods.");
         _body.AddChild(new HSeparator());
+        BuildPanels();
+        _body.AddChild(new HSeparator());
         Label(_body, "Edit profiles", 18);
         BuildEditor();
         AddFooter();
     }
 
+    // One button per window registered by the mods loaded in this session, like Mod Viewer's list.
+    void BuildPanels()
+    {
+        Label(_body, "Mod windows in this session", 18);
+        ModWindow[] panels = Hotkeys.Windows.Where(x => x.Mod != "MelvorModLoader").OrderBy(x => x.Mod, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (panels.Length == 0)
+        {
+            Label(_body, "The loaded mods have no windows.");
+            return;
+        }
+        Label(_body, GameAccess.CurrentGame == null
+            ? "Most mod windows need a character open. Open one, then press its key or click its button here."
+            : "Click a button to show or hide that mod's window, or press the key shown.");
+        foreach (ModWindow panel in panels)
+            AddButton(_body, $"{panel.Mod} · {panel.Title}   [{panel.KeyLabel}]", () => { _window!.Hide(); panel.Press(); });
+    }
     void BuildEditor()
     {
         var toolbar = new HBoxContainer();

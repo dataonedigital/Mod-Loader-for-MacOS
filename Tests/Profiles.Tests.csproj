@@ -10,5 +10,6 @@
     <Compile Include="../Loader/Profiles/ProfileStore.cs" Link="ProfileStore.cs" />
     <Compile Include="../Loader/Profiles/ModCatalog.cs" Link="ModCatalog.cs" />
     <Compile Include="../Loader/Profiles/RestartTicket.cs" Link="RestartTicket.cs" />
+    <Compile Include="../Loader/LogFormat.cs" Link="LogFormat.cs" />
   </ItemGroup>
 </Project>

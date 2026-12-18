@@ -9,6 +9,9 @@ public static class Log
 {
     static readonly object Gate = new();
 
+    /// <summary>Active profile name, shown in front of every mod log line.</summary>
+    public static string ProfileName { get; internal set; } = "No Mods";
+
     public static string FilePath { get; private set; } =
         Path.Combine(Path.GetTempPath(), "ModLoaderForMacOS.log");
 

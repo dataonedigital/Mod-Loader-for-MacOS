@@ -98,6 +98,7 @@ try
 }
 finally { Directory.Delete(temporary, true); }
 ModSetTests.Run();
+LogFormatTests.Run();
 Console.WriteLine("All profile regression checks passed.");
 
 sealed class Selection

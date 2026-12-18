@@ -45,6 +45,7 @@ public static class Loader
 
     static void LoadMods()
     {
+        Log.ProfileName = ProfileRuntime.Session.Name;
         var files = ProfileRuntime.Session.Packages.SelectMany(package => package.EntryDlls).ToList();
         files.Sort(StringComparer.OrdinalIgnoreCase);
 
@@ -77,7 +78,7 @@ public static class Loader
                     var mod = (IMod)Activator.CreateInstance(type)!;
                     mod.OnLoad(new ModContext(name, Path.GetDirectoryName(file)!, s_tree));
                     s_loaded.Add(name);
-                    Log.Write($"Mod loaded: {name} ({Path.GetFileName(file)})");
+                    Log.Write($"{LogFormat.Prefix(ProfileRuntime.Session.Name)} Loaded mod: {name} ({Path.GetFileName(file)})");
                 }
             }
             catch (Exception error)
@@ -85,12 +86,15 @@ public static class Loader
                 Exception shown = error is ReflectionTypeLoadException { LoaderExceptions.Length: > 0 } many
                     ? many.LoaderExceptions[0]!
                     : error;
-                Log.Write($"Mod FAILED: {Path.GetFileName(file)} -> {shown}");
+                Log.Write($"{LogFormat.Prefix(ProfileRuntime.Session.Name)} FAILED mod: {Path.GetFileName(file)} -> {shown}");
                 ProfileRuntime.SessionError = "A selected mod failed to initialize. Restart with a corrected profile before opening a character.";
             }
         }
 
-        Log.Write($"{s_loaded.Count} mod(s) loaded");
+        Log.Write(LogFormat.Rule);
+        Log.Write(LogFormat.Summary(ProfileRuntime.Session.Name, s_loaded));
+        if (ProfileRuntime.SessionError != null) Log.Write($"{LogFormat.Prefix(ProfileRuntime.Session.Name)} ERROR: {ProfileRuntime.SessionError}");
+        Log.Write(LogFormat.Rule);
     }
 
     internal static void AddFrameHandler(ModContext owner, Action handler) => s_frame.Add((owner, handler));

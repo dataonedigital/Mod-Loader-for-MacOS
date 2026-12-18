@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Godot;
+using MelvorModLoader.Profiles;
 
 namespace MelvorModLoader;
 
@@ -26,6 +27,7 @@ public static class Loader
         {
             s_tree = (SceneTree)Engine.GetMainLoop();
             Log.Stage("scene tree ready");
+            ProfileRuntime.Initialize(s_tree);
             Hotkeys.Start();
             Log.Stage("hotkeys ready");
             LoadMods();
@@ -34,12 +36,6 @@ public static class Loader
             ShowBanner();
             Log.Stage("banner shown");
 
-            if (!s_loaded.Any(name => name.Equals("ModViewer", StringComparison.OrdinalIgnoreCase)))
-            {
-                const string message = "Mod Viewer is missing or did not load. Reinstall Mod Loader for MacOS.";
-                Log.Write("Loader ERROR: " + message);
-                ShowError(message);
-            }
         }
         catch (Exception error)
         {
@@ -49,20 +45,26 @@ public static class Loader
 
     static void LoadMods()
     {
-        string modsDir = Bootstrap.ModsDir;
-        if (!Directory.Exists(modsDir))
-        {
-            Log.Write("No mods folder: " + modsDir);
-            return;
-        }
-
-        var files = new List<string>(Directory.GetFiles(modsDir, "*.dll"));
-        foreach (string sub in Directory.GetDirectories(modsDir))
-            files.AddRange(Directory.GetFiles(sub, "*.dll"));
+        Log.ProfileName = ProfileRuntime.Session.Name;
+        var files = ProfileRuntime.Session.Packages.SelectMany(package => package.EntryDlls).ToList();
         files.Sort(StringComparer.OrdinalIgnoreCase);
 
-        foreach (string file in files)
-            Bootstrap.AddProbeDir(Path.GetDirectoryName(file)!);
+        try
+        {
+            if (ProfileRuntime.SessionError != null) return;
+            if (ProfileRuntime.Resolve(ProfileRuntime.Session.Id).Fingerprint != ProfileRuntime.Session.Fingerprint)
+                throw new IOException("Profile files changed before loading. Restart required.");
+            Bootstrap.AllowModFiles(ProfileRuntime.Session.Packages.SelectMany(package =>
+                package.EntryDlls.Length == 1 && package.Directory == Bootstrap.ModsDir
+                    ? package.EntryDlls
+                    : Directory.GetFiles(package.Directory, "*.dll", SearchOption.AllDirectories)));
+        }
+        catch (Exception error)
+        {
+            ProfileRuntime.SessionError = "Mod preflight failed: " + error.Message;
+            Log.Write(ProfileRuntime.SessionError);
+            return;
+        }
 
         foreach (string file in files)
         {
@@ -76,7 +78,7 @@ public static class Loader
                     var mod = (IMod)Activator.CreateInstance(type)!;
                     mod.OnLoad(new ModContext(name, Path.GetDirectoryName(file)!, s_tree));
                     s_loaded.Add(name);
-                    Log.Write($"Mod loaded: {name} ({Path.GetFileName(file)})");
+                    Log.Write($"{LogFormat.Prefix(ProfileRuntime.Session.Name)} Loaded mod: {name} ({Path.GetFileName(file)})");
                 }
             }
             catch (Exception error)
@@ -84,11 +86,15 @@ public static class Loader
                 Exception shown = error is ReflectionTypeLoadException { LoaderExceptions.Length: > 0 } many
                     ? many.LoaderExceptions[0]!
                     : error;
-                Log.Write($"Mod FAILED: {Path.GetFileName(file)} -> {shown}");
+                Log.Write($"{LogFormat.Prefix(ProfileRuntime.Session.Name)} FAILED mod: {Path.GetFileName(file)} -> {shown}");
+                ProfileRuntime.SessionError = "A selected mod failed to initialize. Restart with a corrected profile before opening a character.";
             }
         }
 
-        Log.Write($"{s_loaded.Count} mod(s) loaded");
+        Log.Write(LogFormat.Rule);
+        Log.Write(LogFormat.Summary(ProfileRuntime.Session.Name, s_loaded));
+        if (ProfileRuntime.SessionError != null) Log.Write($"{LogFormat.Prefix(ProfileRuntime.Session.Name)} ERROR: {ProfileRuntime.SessionError}");
+        Log.Write(LogFormat.Rule);
     }
 
     internal static void AddFrameHandler(ModContext owner, Action handler) => s_frame.Add((owner, handler));
@@ -122,7 +128,7 @@ public static class Loader
         var blue = new Color(0.42f, 0.72f, 1f);
         var label = new Label
         {
-            Text = $"{Bootstrap.ProductName} {Version}  -  {s_loaded.Count} mod{(s_loaded.Count == 1 ? "" : "s")} loaded",
+            Text = $"{ProfileRuntime.Session.Name} · {s_loaded.Count} external mod(s) · Profiles: F1",
             Modulate = Colors.White,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };

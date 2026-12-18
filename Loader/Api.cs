@@ -25,7 +25,7 @@ public sealed class ModContext
         Tree = tree;
     }
 
-    public void Log(string message) => global::MelvorModLoader.Log.Write($"[{Name}] {message}");
+    public void Log(string message) => global::MelvorModLoader.Log.Write($"{LogFormat.Prefix(global::MelvorModLoader.Log.ProfileName)} [{Name}] {message}");
 
     /// <summary>Registers a mod panel that Mod Viewer can open, with an optional key.</summary>
     public ModWindow AddWindow(string title, Action toggle, Key defaultKey = Key.None) =>

@@ -22,6 +22,7 @@ internal static class Bootstrap
     public static AssemblyLoadContext Alc = null!;
 
     static readonly List<string> ProbeDirs = new();
+    static readonly HashSet<string> AllowedModFiles = new(StringComparer.Ordinal);
 
     public static string Version =>
         typeof(Bootstrap).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0";
@@ -208,12 +209,26 @@ internal static class Bootstrap
         if (!ProbeDirs.Contains(directory)) ProbeDirs.Add(directory);
     }
 
+    internal static void AllowModFiles(IEnumerable<string> files)
+    {
+        foreach (string file in files)
+        {
+            string full = Path.GetFullPath(file);
+            string name = Path.GetFileName(full);
+            if (name is "MelvorModLoader.dll" or "GodotSharp.dll" or "GamesByMalcs.Melvor2.dll")
+                throw new InvalidDataException("A mod package must not bundle game/loader assemblies: " + full);
+            AllowedModFiles.Add(full);
+            AddProbeDir(Path.GetDirectoryName(full)!);
+        }
+    }
+
     static Assembly? Resolve(AssemblyLoadContext context, AssemblyName name)
     {
         foreach (string directory in ProbeDirs)
         {
             string path = Path.Combine(directory, name.Name + ".dll");
-            if (File.Exists(path)) return context.LoadFromAssemblyPath(path);
+            if (File.Exists(path) && (directory == GameDataDir || AllowedModFiles.Contains(Path.GetFullPath(path))))
+                return context.LoadFromAssemblyPath(path);
         }
 
         return null;

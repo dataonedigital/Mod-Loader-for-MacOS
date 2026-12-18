@@ -9,6 +9,9 @@ public static class Log
 {
     static readonly object Gate = new();
 
+    /// <summary>Active profile name, shown in front of every mod log line.</summary>
+    public static string ProfileName { get; internal set; } = "No Mods";
+
     public static string FilePath { get; private set; } =
         Path.Combine(Path.GetTempPath(), "ModLoaderForMacOS.log");
 
@@ -25,6 +28,13 @@ public static class Log
             {
                 Directory.CreateDirectory(place);
                 string path = Path.Combine(place, "ModLoaderForMacOS.log");
+                try
+                {
+                    // A second copy started during a handover would otherwise erase the first copy's log.
+                    if (File.Exists(path) && new FileInfo(path).Length > 0)
+                        File.Copy(path, Path.Combine(place, "ModLoaderForMacOS.previous.log"), true);
+                }
+                catch { /* Keeping the old log is best effort. */ }
                 File.WriteAllText(path, string.Empty);
                 FilePath = path;
                 return;

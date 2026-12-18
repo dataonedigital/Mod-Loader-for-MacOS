@@ -2,6 +2,12 @@
 
 # Mod Loader for MacOS
 
+> **Development fork:** this checkout adds save-linked mod profiles and a built-in
+> profile manager. See [PROFILES.md](PROFILES.md) for current behavior, testing,
+> installation, and rollback. The upstream README below describes the original
+> release; its Mod Viewer requirement and load-every-mod behavior are superseded
+> by profiles in this fork.
+
 An independent C# mod loader for **Melvor Idle 2** (Steam), packaged for macOS on Apple Silicon and Intel.
 Tested with game **0.11.9-alpha** (16 December 2026 update).
 

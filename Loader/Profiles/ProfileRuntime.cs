@@ -27,6 +27,10 @@ internal static class ProfileRuntime
     static bool s_restarting;
     static bool s_shuttingDown;
     static LoadingOverlay? s_overlay;
+    public static LoaderSettings Settings { get; private set; } = new();
+    static (string Nonce, DateTime Deadline, MainMenuView Menu, MethodInfo Quit)? s_handover;
+    static int s_handoverFrames;
+    static string ReadyPath => Path.Combine(DirectoryPath, "handover-ready.json");
 
     internal static void BeginShutdown() => s_shuttingDown = true;
 
@@ -34,6 +38,8 @@ internal static class ProfileRuntime
     {
         s_tree = tree;
         Store = new ProfileStore(DirectoryPath);
+        Settings = LoaderSettings.Load(DirectoryPath, out string? settingsProblem);
+        if (settingsProblem != null) Log.Write(settingsProblem);
         s_ticket = RestartTicket.Consume(DirectoryPath, DateTimeOffset.UtcNow, out string? notice);
         StartupNotice = notice;
         Session = ModCatalog.Resolve(new ProfileDocument(), ProfileStore.None, new());
@@ -61,6 +67,7 @@ internal static class ProfileRuntime
         {
             s_overlay = new LoadingOverlay(tree, $"Loading mod profile: {Session.Name}…", "Starting the game with this profile's mods.");
             if (s_ticket.SaveId.HasValue) s_adapter.AutoContinue(s_ticket.SaveId.Value);
+            if (s_ticket.Handover) ApplyWindow(s_ticket);
         }
         tree.ProcessFrame += Poll;
     }
@@ -68,8 +75,57 @@ internal static class ProfileRuntime
     public static ResolvedProfile Resolve(string id) => ModCatalog.Resolve(Store.Current, id,
         id == ProfileStore.None ? new() : ModCatalog.Scan(Bootstrap.ModsDir));
 
+    static void ApplyWindow(RestartTicket ticket)
+    {
+        try
+        {
+            if (ticket.WindowWidth is not int w || ticket.WindowHeight is not int h || ticket.WindowX is not int x || ticket.WindowY is not int y) return;
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetSize(new Vector2I(w, h));
+            DisplayServer.WindowSetPosition(new Vector2I(x, y));
+        }
+        catch (Exception ex) { Log.Write("Handover: could not copy the window position: " + ex.Message); }
+    }
+    // New copy: tell the old copy it can close. Written once the menu and guards are up.
+    static void SignalHandoverReady()
+    {
+        if (s_ticket is not { Handover: true } ticket) return;
+        try
+        {
+            AtomicJson.Write(ReadyPath, new { Nonce = ticket.Nonce, Pid = System.Environment.ProcessId });
+            Log.Write("Handover: new copy ready; old copy may close.");
+        }
+        catch (Exception ex) { Log.Write("Handover: could not signal ready: " + ex.Message); }
+    }
+    // Old copy: close only after the new copy confirms, or give up and stay.
+    static void CheckHandover()
+    {
+        if (s_handover is not { } h || ++s_handoverFrames % 30 != 0) return;
+        try
+        {
+            if (File.Exists(ReadyPath) && File.ReadAllText(ReadyPath).Contains(h.Nonce, StringComparison.Ordinal))
+            {
+                File.Delete(ReadyPath);
+                s_handover = null;
+                s_shuttingDown = true;
+                Log.Write("Handover: new copy confirmed; closing this copy.");
+                h.Quit.Invoke(h.Menu, null);
+                return;
+            }
+        }
+        catch (Exception ex) { Log.Write("Handover: confirmation check failed: " + ex.Message); }
+        if (DateTime.UtcNow < h.Deadline) return;
+        s_handover = null;
+        s_restarting = false;
+        s_overlay?.Hide();
+        s_overlay = null;
+        try { File.Delete(Path.Combine(DirectoryPath, "restart.json")); } catch { /* ticket expires on its own */ }
+        Log.Write("Handover: the new copy did not confirm in time. Staying in this copy.");
+        s_window.ShowManager("The new copy of the game did not start in time, so this one stays open. If a second window appeared, close it.");
+    }
     static void Poll()
     {
+        if (s_handover != null) { CheckHandover(); return; }
         if (s_tree.Paused || s_restarting || s_shuttingDown) return;
         if (++s_frames % 15 == 0) s_adapter.Poll();
     }
@@ -94,6 +150,7 @@ internal static class ProfileRuntime
 #endif
         }
         catch (Exception ex) { IntegrationError = ex.Message; ShowError(ex.Message); }
+        SignalHandoverReady();
     }
 
     public static bool AllowSave(string context, Guid id)
@@ -162,6 +219,19 @@ internal static class ProfileRuntime
         MethodInfo quit = typeof(ApplicationView).GetMethod("OnQuitRequested", BindingFlags.Instance | BindingFlags.NonPublic)
             ?? throw new NotSupportedException("Normal game exit is unavailable.");
         var ticket = new RestartTicket { ProfileId = requested.Id, Fingerprint = requested.Fingerprint, Context = context, SaveId = saveId };
+        if (Settings.SeamlessSwitching && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
+        {
+            try { StartHandover(ticket, requested, saveId, menu, quit); return; }
+            catch (Exception ex)
+            {
+                Log.Write("Handover unavailable, using the classic restart: " + ex.Message);
+                s_overlay?.Hide();
+                s_overlay = null;
+                s_handover = null;
+                s_restarting = false;
+                ticket.Handover = false;
+            }
+        }
         AtomicJson.Write(Path.Combine(DirectoryPath, "restart.json"), ticket);
         string helper = Path.Combine(DirectoryPath, "restart-helper.sh");
         File.WriteAllText(helper, """
@@ -201,5 +271,26 @@ internal static class ProfileRuntime
             File.Delete(Path.Combine(DirectoryPath, "restart.json"));
             throw;
         }
+    }
+    static void StartHandover(RestartTicket ticket, ResolvedProfile requested, Guid? saveId, MainMenuView menu, MethodInfo quit)
+    {
+        if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("Handover is macOS only.");
+        string executable = OS.GetExecutablePath();
+        string app = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(executable)!, "..", ".."));
+        if (!app.EndsWith(".app", StringComparison.Ordinal) || !Directory.Exists(app)) throw new FileNotFoundException("Game app not found: " + app);
+        Vector2I position = DisplayServer.WindowGetPosition(), size = DisplayServer.WindowGetSize();
+        ticket.Handover = true;
+        ticket.WindowX = position.X; ticket.WindowY = position.Y; ticket.WindowWidth = size.X; ticket.WindowHeight = size.Y;
+        AtomicJson.Write(Path.Combine(DirectoryPath, "restart.json"), ticket);
+        try { File.Delete(ReadyPath); } catch { /* a stale marker has a different nonce */ }
+        var start = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+        foreach (string arg in new[] { "-n", "--env", "SteamAppId=3218350", "--env", "SteamGameId=3218350", app }) start.ArgumentList.Add(arg);
+        using Process process = Process.Start(start) ?? throw new IOException("Could not start the new copy.");
+        if (!process.WaitForExit(10000) || process.ExitCode != 0) throw new IOException("The new copy did not launch.");
+        s_restarting = true;
+        s_overlay = new LoadingOverlay(s_tree, $"Loading mod profile: {requested.Name}…", saveId.HasValue ? "The character opens automatically." : "Starting the game.");
+        s_handover = (ticket.Nonce, DateTime.UtcNow.AddSeconds(60), menu, quit);
+        s_handoverFrames = 0;
+        Log.Write($"Handover started for profile {requested.Name}; waiting for the new copy.");
     }
 }

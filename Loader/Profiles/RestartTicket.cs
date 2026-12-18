@@ -11,6 +11,12 @@ internal sealed class RestartTicket
     public string Fingerprint { get; set; } = "";
     public string Context { get; set; } = "";
     public Guid? SaveId { get; set; }
+    // Seamless handover: the old copy stays open until this ticket's copy reports ready.
+    public bool Handover { get; set; }
+    public int? WindowX { get; set; }
+    public int? WindowY { get; set; }
+    public int? WindowWidth { get; set; }
+    public int? WindowHeight { get; set; }
     public DateTimeOffset CreatedUtc { get; set; } = DateTimeOffset.UtcNow;
 
     public static RestartTicket? Consume(string directory, DateTimeOffset now, out string? notice)

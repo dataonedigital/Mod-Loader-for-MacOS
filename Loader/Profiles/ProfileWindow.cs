@@ -58,6 +58,13 @@ internal sealed class ProfileWindow
         ResolvedProfile session = ProfileRuntime.Session;
         Label(_body, $"Active session: {session.Name} · {Loader.LoadedMods.Count} external {(Loader.LoadedMods.Count == 1 ? "mod" : "mods")} loaded", 20);
         Label(_body, "A different mod set needs a restart. No Mods loads zero external DLLs; profile controls remain available.");
+        var seamless = new CheckBox
+        {
+            Text = "Seamless profile switching (experimental)", ButtonPressed = ProfileRuntime.Settings.SeamlessSwitching,
+            TooltipText = "Opens a second copy of the game and closes this one once it is ready, instead of closing first. Falls back to the normal restart if anything fails.",
+        };
+        seamless.Toggled += on => Try(() => { ProfileRuntime.Settings.SeamlessSwitching = on; ProfileRuntime.Settings.Save(ProfileRuntime.DirectoryPath); });
+        _body.AddChild(seamless);
         string? error = ProfileRuntime.Store.Error ?? ProfileRuntime.IntegrationError ?? ProfileRuntime.SessionError ?? _message;
         if (error != null)
         {

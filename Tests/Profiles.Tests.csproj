@@ -1,16 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Only game-independent files are linked, so the tests run without Godot or the game. -->
     <Compile Include="../Loader/Profiles/EventGate.cs" Link="EventGate.cs" />
     <Compile Include="../Loader/Profiles/ProfileStore.cs" Link="ProfileStore.cs" />
     <Compile Include="../Loader/Profiles/ModCatalog.cs" Link="ModCatalog.cs" />
     <Compile Include="../Loader/Profiles/RestartTicket.cs" Link="RestartTicket.cs" />
     <Compile Include="../Loader/Profiles/LoaderSettings.cs" Link="LoaderSettings.cs" />
     <Compile Include="../Loader/LogFormat.cs" Link="LogFormat.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 </Project>

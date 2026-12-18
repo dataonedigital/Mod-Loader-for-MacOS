@@ -1,16 +1,20 @@
 using MelvorModLoader;
-using static TestSupport;
 
-static class LogFormatTests
+public class LogFormatTests
 {
-    public static void Run()
-    {
-        Check(LogFormat.Prefix("Development") == "[Mod Profile: Development]", "Mod log lines carry the profile prefix");
-        Check(LogFormat.Summary("No Mods", Array.Empty<string>()) == "[ Mod Profile: No Mods ]  Loaded 0 mods",
-            "Summary for No Mods reads: Loaded 0 mods");
-        Check(LogFormat.Summary("Solo", new[] { "demoMod" }) == "[ Mod Profile: Solo ]  Loaded 1 mod: demoMod",
-            "Summary uses the singular for one mod and lists it");
-        Check(LogFormat.Summary("Dev", new[] { "BackupSaver", "demoMod" }) == "[ Mod Profile: Dev ]  Loaded 2 mods: BackupSaver, demoMod",
-            "Summary lists every loaded mod");
-    }
+    [Fact]
+    public void Mod_log_lines_carry_the_profile_prefix() =>
+        Assert.Equal("[Mod Profile: Development]", LogFormat.Prefix("Development"));
+
+    [Fact]
+    public void The_summary_for_No_Mods_reads_loaded_zero_mods() =>
+        Assert.Equal("[ Mod Profile: No Mods ]  Loaded 0 mods", LogFormat.Summary("No Mods", Array.Empty<string>()));
+
+    [Fact]
+    public void The_summary_uses_the_singular_for_one_mod_and_lists_it() =>
+        Assert.Equal("[ Mod Profile: Solo ]  Loaded 1 mod: demoMod", LogFormat.Summary("Solo", new[] { "demoMod" }));
+
+    [Fact]
+    public void The_summary_lists_every_loaded_mod() =>
+        Assert.Equal("[ Mod Profile: Dev ]  Loaded 2 mods: BackupSaver, demoMod", LogFormat.Summary("Dev", new[] { "BackupSaver", "demoMod" }));
 }

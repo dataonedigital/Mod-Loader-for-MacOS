@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Godot;
+using MelvorModLoader.Profiles;
 
 namespace MelvorModLoader;
 
@@ -182,6 +183,11 @@ public static class Hotkeys
 
     static void ToggleModViewer()
     {
+        if (ProfileRuntime.Ready)
+        {
+            ProfileRuntime.ToggleManager();
+            return;
+        }
         ModWindow? viewer = ViewerWindow();
         if (viewer != null)
         {
@@ -304,7 +310,7 @@ public static class Hotkeys
         var button = new Button
         {
             Name = name,
-            Text = "Mods",
+            Text = "Profiles",
             Flat = true,
             FocusMode = Control.FocusModeEnum.None,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
@@ -333,6 +339,12 @@ public static class Hotkeys
     static void UpdateButton()
     {
         if (s_button == null) return;
+        if (ProfileRuntime.Ready)
+        {
+            s_button.TooltipText = $"Mod Profiles (F1)\nSession: {ProfileRuntime.Session.Name}\nAssign profiles to characters; changing mods requires a restart.";
+            s_button.Modulate = Colors.White;
+            return;
+        }
         ModWindow? viewer = ViewerWindow();
         string key = Menu.KeyLabel;
         if (viewer != null && viewer.KeyLabel.Length > 0 && viewer.KeyLabel != key)

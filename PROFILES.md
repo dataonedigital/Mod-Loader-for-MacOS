@@ -142,7 +142,8 @@ It is compiled out of ordinary builds. It never intentionally allows a character
 Regression checks run without Godot in `Tests/Profiles.Tests.csproj`.
 
 ## Tests and validation
-`bash scripts/build-dev.sh` runs the regression checks (45 PASS lines, no Godot needed)
+`dotnet test Tests/Profiles.Tests.csproj` runs 39 xUnit tests (no game or Godot needed;
+`scripts/build-dev.sh` runs them before building). CI runs the same command on every push to main and every pull request
 and then builds the loader. The summary of real-game runs, Steam Cloud observations and
 known gaps is in `docs/mod-profiles-evidence.md`; the design is in
 `docs/mod-profiles-overview.md`.
